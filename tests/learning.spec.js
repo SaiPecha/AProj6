@@ -86,7 +86,7 @@ test('theme chooser changes the atmosphere and restores it on reload', async ({ 
   await page.getByRole('button', { name: 'Выбрать оформление' }).click();
   await page.getByRole('button', { name: 'Ультрафиолет', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'violet');
-  await expect(page.getByRole('dialog', { name: 'Цветовая тема' })).not.toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Оформление' })).not.toBeVisible();
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'violet');
 });
@@ -215,4 +215,29 @@ test('outdated bookmarks show the empty state', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Избранное пока пусто' })).toBeVisible();
   await page.getByRole('button', { name: 'Выбрать тему' }).click();
   await expect(page.locator('.course-card')).toHaveCount(lessons.length);
+});
+
+test('interface scale fits the mobile menu and survives a reload', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const settings = page.getByRole('button', { name: 'Выбрать оформление' });
+  await settings.click();
+  const scale = page.getByLabel('Масштаб интерфейса');
+  await scale.selectOption('125');
+  const app = page.locator('.app-shell');
+  await expect(app).toHaveCSS('zoom', '1.25');
+
+  const dialog = page.getByRole('dialog', { name: 'Оформление' });
+  const fits = await dialog.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return rect.left >= 0 && rect.right <= window.innerWidth;
+  });
+  expect(fits).toBe(true);
+
+  await page.reload();
+  await expect(app).toHaveCSS('zoom', '1.25');
+  await settings.click();
+  await expect(scale).toHaveValue('125');
+  await scale.selectOption('100');
+  await expect(app).toHaveCSS('zoom', '1');
 });

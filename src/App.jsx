@@ -15,6 +15,7 @@ const themes = [
   { id: 'amber', name: 'Янтарный экран', color: '#edbf77' },
   { id: 'rose', name: 'Полярное сияние', color: '#f2a4bc' },
 ];
+const interfaceScales = [90, 100, 110, 125];
 const iconMap = { radar: Radar, waves: Waves, antenna: Antenna, antennas: Antenna, radio: Radio, satellite: Satellite, target: Target, layers: Layers, signal: ChartNoAxesCombined, doppler: Waves, array: Layers, processing: ChartNoAxesCombined, tracking: Target };
 const nav = [
   { id: 'overview', label: 'Обзор', icon: LayoutDashboard },
@@ -41,6 +42,7 @@ const plural = (n, one, few, many) => n % 100 >= 11 && n % 100 <= 14 ? many : n 
 export default function App() {
   const [route, setRoute] = useState(readRoute);
   const [theme, setTheme] = useSaved('radar.theme', 'forest', v => themes.some(t => t.id === v));
+  const [scale, setScale] = useSaved('radar.scale', 100, value => interfaceScales.includes(value));
   const [progress, setProgress] = useSaved('radar.progress', {}, validProgress);
   const [bookmarks, setBookmarks] = useSaved('radar.bookmarks', [], v => Array.isArray(v) && v.every(id => typeof id === 'string'));
   const [query, setQuery] = useState('');
@@ -96,13 +98,14 @@ export default function App() {
   const pageTitle = page === 'lesson' || page === 'test' ? 'Программа обучения' : [...nav, { id: 'progress', label: 'Мой прогресс' }, { id: 'bookmarks', label: 'Избранное' }].find(n => n.id === page)?.label || 'Страница не найдена';
   const search = page === 'courses' ? normalizeSearch(query) : '';
   const filtered = lessons.filter(lesson => {
-    const searchable = [lesson.title, lesson.subtitle, lesson.category, ...lesson.terms.map(term => term.term)].join(' ');
+    const terms = lesson.terms.map(({ term, definition }) => `${term} ${definition}`);
+    const searchable = [lesson.title, lesson.subtitle, lesson.category, ...terms].join(' ');
     return (level === 'all' || lesson.level === level) && normalizeSearch(searchable).includes(search);
   });
   const visibleCourses = page === 'bookmarks' ? savedLessons : filtered;
   const cardProps = { progress, bookmarks, toggleBookmark };
 
-  return <div className="app-shell">
+  return <div className="app-shell" style={{ zoom: `${scale}%` }}>
     <a className="skip-link" href="#main-content" onClick={e => { e.preventDefault(); document.getElementById('main-content').focus(); }}>Перейти к содержимому</a>
     {menuOpen && <button className="mobile-scrim" aria-label="Закрыть меню" onClick={() => setMenuOpen(false)} />}
     <aside className={`sidebar ${menuOpen ? 'is-open' : ''}`} aria-label="Основная навигация" inert={mobile && !menuOpen} onClick={e => { if (e.target.closest('a')) setMenuOpen(false); }}>
@@ -122,7 +125,21 @@ export default function App() {
         <button className="icon-button mobile-menu" aria-label="Открыть меню" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><Menu size={22} /></button>
         <div className="breadcrumb"><span>Академия</span><ChevronRight size={13} /><b>{pageTitle}</b></div>
         <form className="global-search" role="search" onSubmit={e => { e.preventDefault(); setLevel('all'); go('courses'); }}><Search size={17} /><input ref={searchRef} aria-label="Найти тему" placeholder="Найти тему или понятие…" value={query} onChange={e => { setQuery(e.target.value); setLevel('all'); if (page !== 'courses') go('courses'); }} />{query ? <button type="button" className="search-clear" aria-label="Очистить поиск" onClick={() => setQuery('')}><X size={14} /></button> : <kbd>/</kbd>}</form>
-        <div className="theme-menu" ref={paletteRef}><button className={`icon-button ${themeOpen ? 'pressed' : ''}`} aria-label="Выбрать оформление" aria-expanded={themeOpen} onClick={() => setThemeOpen(!themeOpen)}><SlidersHorizontal size={19} /></button>{themeOpen && <div className="theme-popover" role="dialog" aria-label="Цветовая тема"><strong>Цветовая тема</strong>{themes.map(t => <button key={t.id} onClick={() => { setTheme(t.id); setThemeOpen(false); }} aria-pressed={theme === t.id}><i style={{ background: t.color }} />{t.name}{theme === t.id && <Check size={16} />}</button>)}</div>}</div>
+        <div className="theme-menu" ref={paletteRef}>
+          <button className={`icon-button ${themeOpen ? 'pressed' : ''}`} aria-label="Выбрать оформление" aria-expanded={themeOpen} onClick={() => setThemeOpen(!themeOpen)}><SlidersHorizontal size={19} /></button>
+          {themeOpen && <div className="theme-popover" role="dialog" aria-label="Оформление">
+            <strong>Цветовая тема</strong>
+            {themes.map(t => <button key={t.id} onClick={() => { setTheme(t.id); setThemeOpen(false); }} aria-pressed={theme === t.id}>
+              <i style={{ background: t.color }} />{t.name}{theme === t.id && <Check size={16} />}
+            </button>)}
+            <label className="scale-setting">
+              <span>Масштаб интерфейса</span>
+              <select value={scale} onChange={event => setScale(Number(event.target.value))}>
+                {interfaceScales.map(value => <option key={value} value={value}>{value}%</option>)}
+              </select>
+            </label>
+          </div>}
+        </div>
         <a className="avatar" href="#progress" aria-label="Мой прогресс"><Radio size={19} /></a>
       </header>
 
